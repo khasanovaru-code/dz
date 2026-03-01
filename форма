@@ -1,0 +1,132 @@
+import flet
+
+class RegistrationApp:
+    def __init__(self, page: flet.Page):
+        self.page = page
+        self.page.title = 'Регистрация сотрудников'
+        self.page.window_width = 500
+        self.page.window_height = 900
+        self.page.scroll = "auto"
+
+        self.registered_count = 0
+        self.employees_data = [] 
+        self.employees_list = flet.ListView(expand=True, spacing=10, padding=10)
+
+        self.build_ui()
+
+    def build_ui(self):
+        self.page.add(flet.Text("Форма регистрации", size=22, weight='bold'))
+        
+        self.first_name = flet.TextField(label="Имя", width=400)
+        self.last_name = flet.TextField(label='Фамилия', width=400)
+        self.age = flet.TextField(label='Возраст', width=400, keyboard_type=flet.KeyboardType.NUMBER)
+        self.salary = flet.TextField(label='Зарплата', width=400, keyboard_type=flet.KeyboardType.NUMBER)
+        self.city = flet.TextField(label='Город', width=400)
+
+        self.position = flet.Dropdown(
+            label='Должность',
+            width=400,
+            options=[
+                flet.dropdown.Option("Разработчик"),
+                flet.dropdown.Option("Дизайнер"),
+                flet.dropdown.Option("Менеджер"),
+                flet.dropdown.Option("Тестировщик"),
+            ]
+        )
+        
+        self.result_text = flet.Text()
+        self.counter_text = flet.Text(f'Зарегистрировано - {self.registered_count}', weight="bold")
+
+        register_button = flet.ElevatedButton('Регистрация', on_click=self.register_user)
+        clear_button = flet.OutlinedButton('Очистить форму', on_click=self.clear_form)
+
+        self.page.add(
+            self.first_name,
+            self.last_name,
+            self.age,
+            self.salary,
+            self.city,
+            self.position,
+            flet.Row([register_button, clear_button]),
+            self.result_text,
+            self.counter_text,
+            flet.Divider(),
+            flet.Text("Список сотрудников (сортировка по зарплате):", size=16, weight='bold'),
+            flet.Container(content=self.employees_list, height=400, border=flet.border.all(1, "grey100"))
+        )
+
+    def validate_data(self):
+        if not all([self.first_name.value, self.last_name.value, self.age.value, 
+                    self.salary.value, self.city.value, self.position.value]):
+            return "Не все поля заполнены!"
+        
+        try:
+            if int(self.age.value) < 15:
+                return "Возраст должен быть от 15 лет!"
+            int(self.salary.value)
+        except ValueError:
+            return "Возраст и зарплата должны быть числами!"
+        
+        return None
+
+    def refresh_list(self):
+        self.employees_data.sort(key=lambda x: x['salary'])
+        self.employees_list.controls.clear()
+        
+        for emp in self.employees_data:
+            is_high = emp['salary'] > 100000
+            
+            row = flet.Row([
+                flet.Text(
+                    f"{emp['name']} | {emp['pos']} | {emp['salary']}",
+                    expand=True,
+                    color="red" if is_high else "white",
+                    weight="bold" if is_high else "normal"
+                ),
+                flet.IconButton(
+                    icon=flet.Icons.DELETE,
+                    icon_color="red",
+                    on_click=lambda _, data=emp: self.delete_employee(data)
+                )
+            ])
+            self.employees_list.controls.append(row)
+        
+        self.counter_text.value = f'Зарегистрировано - {self.registered_count}'
+        self.page.update()
+
+    def register_user(self, e):
+        error = self.validate_data()
+        if error:
+            self.result_text.value = error
+            self.result_text.color = 'red'
+        else:
+            self.registered_count += 1
+            
+            self.employees_data.append({
+                "name": f"{self.first_name.value} {self.last_name.value}",
+                "salary": int(self.salary.value),
+                "pos": self.position.value
+            })
+
+            self.refresh_list()
+            self.result_text.value = 'Сотрудник добавлен'
+            self.result_text.color = 'green'
+        self.page.update()
+
+    def delete_employee(self, data):
+        self.employees_data.remove(data)
+        self.registered_count -= 1
+        self.refresh_list()
+
+    def clear_form(self, e):
+        self.first_name.value = self.last_name.value = self.age.value = ""
+        self.salary.value = self.city.value = ""
+        self.position.value = None
+        self.result_text.value = ""
+        self.page.update()
+
+def main(page: flet.Page):
+    RegistrationApp(page)
+
+if __name__ == '__main__':
+    flet.app(target=main)
